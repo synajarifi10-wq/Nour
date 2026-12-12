@@ -1,0 +1,10 @@
+{
+  "name": "Nur – Gebet, Quran und Dhikr",
+  "short_name": "Nur",
+  "start_url": "./#heute",
+  "display": "standalone",
+  "background_color": "#F3ECDF",
+  "theme_color": "#1B3FA0",
+  "lang": "de",
+  "icons": [{ "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
