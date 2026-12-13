@@ -14,8 +14,13 @@
   if (tts) { try { speechSynthesis.getVoices(); speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', () => {}); } catch (e) {} }
   const plain = t => t.replace(/ﷺ/g, ' – Friede sei mit ihm – ').replace(/\s+/g, ' ');
 
+  /* Aufgenommene Erzählerstimme (ElevenLabs), falls der Ordner audio/ vorhanden ist */
+  let recorded = null, au = null;
+  fetch('audio/manifest.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(m => { if (m && m.files) recorded = new Set(m.files); }).catch(() => {});
+
   let player = null; /* { story, i, playing, timer, utter } */
   function stopAll() {
+    if (au) { try { au.onended = au.onerror = null; au.pause(); } catch (e) {} au = null; }
     if (!player) return;
     clearTimeout(player.timer);
     player.playing = false;
@@ -98,6 +103,19 @@
       const sc = story.scenes[k];
       const est = Math.max(4500, sc.t.length * 62 / (st.rate || 1) + 1200);
       const goNext = () => { if (!player || player.story !== story || !player.playing || player.i !== k) return; player.timer = setTimeout(() => play(k + 1), 700); };
+      const file = story.id + '-' + (k + 1) + '.mp3';
+      if (st.voice && recorded && recorded.has(file)) {
+        const a = au = new Audio('audio/' + file);
+        let started = false;
+        const fallback = () => { if (au !== a) return; au = null; if (!started) speak(); else goNext(); };
+        a.onloadedmetadata = () => { if (isFinite(a.duration)) bar(k, a.duration * 1000); };
+        a.onended = () => { if (au === a) { au = null; goNext(); } };
+        a.onerror = fallback;
+        a.play().then(() => { started = true; }).catch(fallback);
+        return;
+      }
+      speak();
+      function speak() {
       bar(k, est);
       if (st.voice && tts) {
         try {
@@ -113,6 +131,7 @@
         } catch (e) {}
       }
       player.timer = setTimeout(goNext, est);
+      }
     }
     function pause() { stopAll(); playBtn.textContent = '▶ Weiter'; const b = document.getElementById('sb-' + player.i); if (b) { b.style.transition = 'none'; } }
     playBtn.onclick = () => { if (player.playing) pause(); else play(player.i); };
