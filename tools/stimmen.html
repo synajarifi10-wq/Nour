@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Nur – Erzählerstimme erzeugen</title>
+<style>
+body{margin:0;background:#F3ECDF;color:#1B3FA0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:28px 20px 60px}
+h1{font-family:Georgia,serif;font-size:38px;margin:0 0 6px}
+h2{font-family:Georgia,serif;font-size:22px;margin:28px 0 8px}
+p,li{color:#3A4A80}
+label{display:block;font-size:14px;color:#6F6250;margin:14px 0 6px}
+input,select{width:100%;box-sizing:border-box;min-height:46px;border:1px solid #D9CDB6;background:#FBF7EF;color:#1B3FA0;font-size:16px;padding:0 12px;border-radius:4px}
+input[type=range]{padding:0}
+button{min-height:48px;padding:0 18px;border:1px solid #1B3FA0;background:transparent;color:#1B3FA0;font-size:15px;font-weight:600;border-radius:4px;cursor:pointer}
+button.solid{background:#1B3FA0;color:#F3ECDF}
+button:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.note{padding:12px 14px;border:1px dashed #B5552B;color:#B5552B;border-radius:4px;font-size:14px;margin-top:12px}
+.ok{color:#1B3FA0;border-color:#1B3FA0}
+.bar{height:6px;background:#D9CDB6;margin-top:14px}.bar i{display:block;height:6px;width:0;background:#1B3FA0;transition:width .3s}
+#log{font-size:13px;color:#6F6250;max-height:180px;overflow:auto;margin-top:10px;white-space:pre-line}
+.voice{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #D9CDB6}
+.voice b{display:block}.voice small{color:#6F6250}
+.voice.on{background:#E6DCC8}
+</style>
+</head>
+<body>
+<main>
+  <h1>Erzählerstimme</h1>
+  <p>Hier erzeugst du einmalig mit ElevenLabs die Sprachaufnahmen für alle Video-Geschichten. Danach lädst du den Ordner <b>audio</b> auf GitHub hoch – fertig.</p>
+
+  <h2>1 · ElevenLabs-Schlüssel</h2>
+  <p style="font-size:14px">Auf elevenlabs.io anmelden → links unten auf dein Profil → <b>API Keys</b> → <b>Create API Key</b> (Berechtigung „Text to Speech“ und „Voices“ lesen genügt). Der Schlüssel bleibt nur in diesem Fenster und wird nirgends gespeichert.</p>
+  <label for="key">API-Schlüssel</label>
+  <input id="key" type="password" autocomplete="off" placeholder="sk_…">
+  <div class="row"><button class="solid" id="load">Meine Stimmen laden</button></div>
+  <div id="kmsg"></div>
+
+  <h2>2 · Stimme wählen</h2>
+  <p style="font-size:14px">Empfohlen: eine ruhige, tiefe männliche Stimme. Gut geeignet sind z. B. <b>Brian</b>, <b>Daniel</b> oder <b>George</b> – oder eine deutsche Erzählerstimme aus der Voice Library, die du vorher zu „My Voices“ hinzufügst.</p>
+  <div id="voices"></div>
+  <label for="vid">Oder Voice-ID direkt eingeben</label>
+  <input id="vid" placeholder="z. B. nPczCjzI2devNBz1zQrb">
+  <label for="stab">Ruhe / Stabilität: <span id="stabv">0.65</span></label>
+  <input id="stab" type="range" min="0.3" max="0.9" step="0.05" value="0.65">
+  <label for="speed">Tempo: <span id="speedv">0.92</span></label>
+  <input id="speed" type="range" min="0.8" max="1.1" step="0.02" value="0.92">
+  <div class="row"><button id="test">Probe anhören</button></div>
+
+  <h2>3 · Alle Szenen erzeugen</h2>
+  <p id="sum" style="font-size:14px"></p>
+  <div class="row"><button class="solid" id="all">Alle erzeugen</button><button id="zip" disabled>ZIP herunterladen</button></div>
+  <div class="bar"><i id="bar"></i></div>
+  <div id="log"></div>
+
+  <h2>4 · Auf GitHub hochladen</h2>
+  <ol>
+    <li>ZIP entpacken. Darin liegt ein Ordner <b>audio</b>.</li>
+    <li>Auf GitHub dein Repository öffnen → <b>Add file</b> → <b>Upload files</b>.</li>
+    <li>Den ganzen Ordner <b>audio</b> ins Feld ziehen → <b>Commit changes</b>.</li>
+  </ol>
+  <p style="font-size:14px">Nach 1–2 Minuten erzählen alle Geschichten mit der neuen Stimme. Ohne den Ordner nutzt die App weiter die Stimme des Handys.</p>
+</main>
+<script src="../js/stories-data.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+  const API = 'https://api.elevenlabs.io/v1';
+  const $ = id => document.getElementById(id);
+  const scenes = [];
+  window.STORIES.forEach(s => s.scenes.forEach((sc, k) => scenes.push({ file: `${s.id}-${k + 1}.mp3`, text: sc.t.replace(/ﷺ/g, '– Friede sei mit ihm –').replace(/\s+/g, ' ').trim() })));
+  const chars = scenes.reduce((a, s) => a + s.text.length, 0);
+  $('sum').textContent = `${scenes.length} Szenen · etwa ${chars.toLocaleString('de-DE')} Zeichen. Das kostenlose ElevenLabs-Konto enthält 10.000 Zeichen pro Monat.`;
+  let voiceId = '', done = {};
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const msg = (el, t, ok) => { $(el).innerHTML = t ? `<div class="note ${ok ? 'ok' : ''}">${esc(t)}</div>` : ''; };
+  const key = () => $('key').value.trim();
+  const errText = async r => { try { const j = await r.json(); return (j.detail && (j.detail.message || j.detail.status || JSON.stringify(j.detail))) || r.status; } catch (e) { return r.status; } };
+  ['stab', 'speed'].forEach(id => $(id).addEventListener('input', () => { $(id + 'v').textContent = $(id).value; }));
+  $('vid').addEventListener('input', () => { voiceId = $('vid').value.trim(); document.querySelectorAll('.voice').forEach(v => v.classList.remove('on')); });
+
+  $('load').onclick = async () => {
+    if (!key()) return msg('kmsg', 'Bitte zuerst den API-Schlüssel eingeben.');
+    msg('kmsg', 'Lade Stimmen …', true);
+    try {
+      const r = await fetch(API + '/voices', { headers: { 'xi-api-key': key() } });
+      if (!r.ok) return msg('kmsg', 'ElevenLabs meldet: ' + await errText(r));
+      const j = await r.json();
+      const list = j.voices.sort((a, b) => ((b.labels || {}).gender === 'male') - ((a.labels || {}).gender === 'male'));
+      msg('kmsg', `${list.length} Stimmen gefunden.`, true);
+      $('voices').innerHTML = list.map(v => { const l = v.labels || {}; return `<div class="voice" data-id="${esc(v.voice_id)}"><span><b>${esc(v.name)}</b><small>${esc([l.gender, l.age, l.accent, l.description || l.descriptive, l.use_case].filter(Boolean).join(' · '))}</small></span><span class="row" style="margin:0;flex-wrap:nowrap">${v.preview_url ? `<button data-prev="${esc(v.preview_url)}">▶</button>` : ''}<button data-pick="${esc(v.voice_id)}">Wählen</button></span></div>`; }).join('');
+      document.querySelectorAll('[data-prev]').forEach(b => b.onclick = () => new Audio(b.dataset.prev).play());
+      document.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { voiceId = b.dataset.pick; $('vid').value = voiceId; document.querySelectorAll('.voice').forEach(v => v.classList.toggle('on', v.dataset.id === voiceId)); });
+      const pref = list.find(v => /^brian/i.test(v.name)) || list.find(v => /^daniel/i.test(v.name)) || list.find(v => (v.labels || {}).gender === 'male');
+      if (pref && !voiceId) document.querySelector(`[data-pick="${pref.voice_id}"]`).click();
+    } catch (e) { msg('kmsg', 'Keine Verbindung zu ElevenLabs: ' + e.message); }
+  };
+
+  async function tts(text) {
+    const r = await fetch(`${API}/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`, {
+      method: 'POST', headers: { 'xi-api-key': key(), 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+      body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: { stability: +$('stab').value, similarity_boost: 0.75, style: 0.1, use_speaker_boost: true, speed: +$('speed').value } })
+    });
+    if (!r.ok) throw new Error(await errText(r));
+    return await r.blob();
+  }
+  const ready = () => { if (!key()) { msg('kmsg', 'Bitte zuerst den API-Schlüssel eingeben.'); return false; } if (!voiceId) { msg('kmsg', 'Bitte zuerst eine Stimme wählen.'); return false; } return true; };
+
+  $('test').onclick = async () => {
+    if (!ready()) return;
+    $('test').disabled = true; $('test').textContent = 'Erzeuge …';
+    try { const b = await tts(scenes[0].text); new Audio(URL.createObjectURL(b)).play(); }
+    catch (e) { msg('kmsg', 'Fehler: ' + e.message); }
+    $('test').disabled = false; $('test').textContent = 'Probe anhören';
+  };
+
+  $('all').onclick = async () => {
+    if (!ready()) return;
+    $('all').disabled = true; $('zip').disabled = true;
+    const log = $('log'); log.textContent = '';
+    for (let i = 0; i < scenes.length; i++) {
+      const s = scenes[i];
+      if (done[s.file]) continue;
+      log.textContent += `${s.file} … `;
+      try { done[s.file] = await tts(s.text); log.textContent += 'fertig\n'; }
+      catch (e) { log.textContent += 'Fehler: ' + e.message + '\n'; msg('kmsg', 'Abgebrochen bei ' + s.file + ': ' + e.message + ' – du kannst danach erneut auf „Alle erzeugen“ tippen, fertige Szenen werden übersprungen.'); break; }
+      $('bar').style.width = (Object.keys(done).length / scenes.length * 100) + '%';
+      log.scrollTop = log.scrollHeight;
+    }
+    $('all').disabled = false;
+    if (Object.keys(done).length === scenes.length) { $('zip').disabled = false; msg('kmsg', 'Alle Szenen sind fertig. Lade jetzt das ZIP herunter.', true); }
+  };
+
+  $('zip').onclick = async () => {
+    const zip = new JSZip(); const f = zip.folder('audio');
+    Object.entries(done).forEach(([n, b]) => f.file(n, b));
+    f.file('manifest.json', JSON.stringify({ voice: voiceId, created: new Date().toISOString(), files: Object.keys(done) }));
+    const blob = await zip.generateAsync({ type: 'blob' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'nur-audio.zip'; document.body.appendChild(a); a.click(); a.remove();
+  };
+}
+</script>
+</body>
+</html>
