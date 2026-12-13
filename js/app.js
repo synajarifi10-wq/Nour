@@ -95,6 +95,7 @@
         <a href="#dhikr"><span>Dhikr</span><span class="hint">heute ${todayCount} <span class="arrow">→</span></span></a>
         ${quranLink()}
         <a href="#wissen"><span>Wissensquiz</span><span class="hint">${window.QuizApi.stats(ctx).safe} / 200 sicher <span class="arrow">→</span></span></a>
+        <a href="#geschichten"><span>Video-Geschichten</span><span class="arrow">→</span></a>
         <a href="#hifz"><span>Auswendig lernen</span><span class="arrow">→</span></a>
         <a href="#arabisch"><span>Arabisch lernen</span><span class="hint">${window.ArabicApi.progress(ctx).letters} / 28 <span class="arrow">→</span></span></a>
       </div>
@@ -311,6 +312,7 @@
       <h1 class="display">Lernen</h1>
       <p class="sub" style="margin-top:10px">„Wer einen Weg geht, um Wissen zu suchen, dem erleichtert Allah einen Weg ins Paradies.“ <span class="source">Sahih Muslim 2699</span></p>
       <div class="list">
+        <a href="#geschichten"><span>Video-Geschichten<span class="hint" style="display:block">${window.StoryApi.seen(ctx)} von ${window.StoryApi.count} gesehen · Propheten, Sira, Quran</span></span><span class="arrow">→</span></a>
         <a href="#quran"><span>Quran lesen<span class="hint" style="display:block">${qp.read.toLocaleString('de-DE')} von 6.236 Versen gelesen</span></span><span class="arrow">→</span></a>
         <a href="#hifz"><span>Auswendig lernen<span class="hint" style="display:block">Lückentext, Anfangsbuchstaben, Hören</span></span><span class="arrow">→</span></a>
         <a href="#wissen"><span>Wissensquiz<span class="hint" style="display:block">${qs.safe} von ${qs.total} Fragen sicher</span></span><span class="arrow">→</span></a>
@@ -363,13 +365,14 @@
   const ctx = { view, st, save, esc, band, vibrate, go };
   const routes = Object.assign({ heute, qibla, dhikr, lernen, mehr }, {});
   const mods = window.NurModules || {};
-  const tabOf = { quran: 'lernen', sure: 'lernen', hifz: 'lernen', wissen: 'lernen', quiz: 'lernen', arabisch: 'lernen', alphabet: 'lernen', buchstabe: 'lernen', zeichnen: 'lernen', hoeren: 'lernen', vokale: 'lernen', woerter: 'lernen', rezitieren: 'lernen', duas: 'lernen', freunde: 'freunde' };
+  const tabOf = { quran: 'lernen', sure: 'lernen', hifz: 'lernen', wissen: 'lernen', quiz: 'lernen', arabisch: 'lernen', alphabet: 'lernen', buchstabe: 'lernen', zeichnen: 'lernen', hoeren: 'lernen', vokale: 'lernen', woerter: 'lernen', rezitieren: 'lernen', duas: 'lernen', geschichten: 'lernen', geschichte: 'lernen', freunde: 'freunde' };
   function route() {
     timers.forEach(clearInterval); timers = [];
     const raw = (location.hash || '#heute').slice(1);
     const m = raw.match(/^([a-z]+)(?:-(.+))?$/) || [];
     const name = m[1] || 'heute', arg = m[2];
     if (name !== 'qibla') stopCompass();
+    if (name !== 'geschichte' && window.StoryApi) window.StoryApi.stop();
     if (routes[name]) routes[name](arg);
     else if (mods[name]) mods[name](ctx, arg);
     else heute();
