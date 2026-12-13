@@ -9,12 +9,13 @@
   const info = n => { const s = IDX[n - 1]; return { n: s[0], ar: s[1], latin: s[2], de: s[3], place: s[4] === 'M' ? 'mekkanisch' : 'medinensisch', count: s[5], offset: s[6] }; };
   const q = ctx => { ctx.st.quran = Object.assign({ read: {}, last: null, hifz: {}, showTr: true, showDe: true }, ctx.st.quran || {}); return ctx.st.quran; };
 
+  const cleanTr = t => (t || '').replace(/AA/g, 'ʿ').replace(/\s+/g, ' ').trim();
   let allP = null;
   async function loadSura(n) {
     if (cache[n]) return cache[n];
     if (!allP) allP = fetch('data/quran.json').then(r => { if (!r.ok) throw new Error('load'); return r.json(); }).catch(e => { allP = null; throw e; });
     const all = await allP;
-    all.forEach((v, i) => { cache[i + 1] = v; });
+    all.forEach((v, i) => { cache[i + 1] = v.map(x => [x[0], cleanTr(x[1])]); });
     return cache[n];
   }
   async function loadTrans(n) {
@@ -184,7 +185,7 @@
     n = Math.min(114, Math.max(1, n || 1));
     const s = info(n);
     Q.hifz[n] = Q.hifz[n] || {};
-    const conf = Object.assign({ mode: 'luecke', level: 0.5, from: 1, to: Math.min(s.count, 7) }, Q.hifzConf && Q.hifzConf[n]);
+    const conf = Object.assign({ mode: 'luecke', script: 'ar', level: 0.5, from: 1, to: Math.min(s.count, 7) }, Q.hifzConf && Q.hifzConf[n]);
     Q.hifzConf = Q.hifzConf || {};
     stopAudio();
     view.innerHTML = `
@@ -200,6 +201,10 @@
         <button class="chip" data-mode="luecke">Lückentext</button>
         <button class="chip" data-mode="buchstabe">Anfangsbuchstaben</button>
       </div>
+      <div class="chips" id="scripts">
+        <button class="chip" data-script="ar">Arabische Schrift</button>
+        <button class="chip" data-script="tr">Lateinische Umschrift</button>
+      </div>
       <div id="levels" class="chips"></div>
       ${s.count > 7 ? `<div class="range-row"><div class="field"><label for="hf">Von Vers</label><input id="hf" type="number" inputmode="numeric" min="1" max="${s.count}" value="${conf.from}"></div><div class="field"><label for="ht">Bis Vers</label><input id="ht" type="number" inputmode="numeric" min="1" max="${s.count}" value="${conf.to}"></div></div><div class="error" id="herr"></div>` : ''}
       <div id="hbox" style="margin-top:18px"><p class="sub">Lade …</p></div>
@@ -207,11 +212,13 @@
     const saveConf = () => { Q.hifzConf[n] = conf; ctx.save(); };
     const setModes = () => {
       view.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === conf.mode));
+      view.querySelectorAll('[data-script]').forEach(b => b.classList.toggle('on', b.dataset.script === conf.script));
       const lv = document.getElementById('levels');
       lv.innerHTML = conf.mode === 'luecke' ? [[0.25, 'Leicht'], [0.5, 'Mittel'], [0.75, 'Schwer'], [1, 'Alles']].map(([v, t]) => `<button class="chip ${conf.level === v ? 'on' : ''}" data-level="${v}">${t}</button>`).join('') : '';
       lv.querySelectorAll('[data-level]').forEach(b => b.onclick = () => { conf.level = +b.dataset.level; saveConf(); setModes(); run(); });
     };
     view.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { conf.mode = b.dataset.mode; saveConf(); setModes(); run(); });
+    view.querySelectorAll('[data-script]').forEach(b => b.onclick = () => { conf.script = b.dataset.script; saveConf(); setModes(); run(); });
     ['hf', 'ht'].forEach(id => { const el = document.getElementById(id); if (!el) return; el.addEventListener('change', () => {
       const f = parseInt(document.getElementById('hf').value, 10), t = parseInt(document.getElementById('ht').value, 10);
       const err = document.getElementById('herr');
@@ -226,15 +233,17 @@
       if (!verses) return;
       const box = document.getElementById('hbox');
       const list = verses.slice(conf.from - 1, conf.to).map((v, i) => ({ k: conf.from + i, ar: v[0], tr: v[1] }));
-      if (conf.mode === 'lesen') return lesen(ctx, box, s, list);
-      if (conf.mode === 'buchstabe') return buchstabe(box, list);
-      return luecke(ctx, box, s, list, conf.level, verses);
+      const lat = conf.script === 'tr';
+      if (conf.mode === 'lesen') return lesen(ctx, box, s, list, lat);
+      if (conf.mode === 'buchstabe') return buchstabe(box, list, lat);
+      return luecke(ctx, box, s, list, conf.level, verses, lat);
     };
     loadSura(n).then(v => { verses = v; run(); }).catch(() => { document.getElementById('hbox').innerHTML = '<div class="notice">Die Verse konnten nicht geladen werden.</div>'; });
   }
 
-  function lesen(ctx, box, s, list) {
-    box.innerHTML = `<p class="sub">Tippe ▶, um einen Vers dreimal hintereinander zu hören. Sprich leise mit.</p>` + list.map(v => `
+  function lesen(ctx, box, s, list, lat) {
+    box.innerHTML = `<p class="sub">Tippe ▶, um einen Vers dreimal hintereinander zu hören. Sprich leise mit.</p>` + list.map(v => lat ? `
+      <div class="verse-block"><div class="v-lat"><span class="lat-num">${v.k}</span> ${ctx.esc(v.tr)}</div><div class="v-ar v-ar-small" lang="ar">${v.ar}</div>` : `
       <div class="verse-block"><div class="v-ar" lang="ar">${v.ar} <span class="v-num">${v.k.toLocaleString('ar-EG')}</span></div><div class="v-tr">${ctx.esc(v.tr)}</div>
       <div class="v-actions"><span class="v-ref">${s.n}:${v.k}</span><button class="play" data-k="${v.k}" aria-label="Vers ${v.k} dreimal hören">▶ 3×</button></div></div>`).join('');
     box.querySelectorAll('.play').forEach(b => b.onclick = () => {
@@ -245,13 +254,18 @@
     });
   }
 
-  function buchstabe(box, list) {
+  function buchstabe(box, list, lat) {
+    const esc = t => t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     box.innerHTML = `<p class="sub">Nur der erste Buchstabe jedes Wortes ist zu sehen. Sag den Vers auf und tippe ihn dann an, um nachzusehen.</p>` + list.map(v => {
+      if (lat) {
+        const hint = v.tr.split(' ').map(w => `<span class="fl fl-lat">${esc(w.slice(0, w[0] === 'ʿ' ? 2 : 1))}</span>`).join(' ');
+        return `<button class="verse-block hint-verse" data-full="${encodeURIComponent(v.tr)}"><div class="v-lat hv"><span class="lat-num">${v.k}</span> ${hint}</div><div class="v-ref" style="text-align:left">Antippen zum Aufdecken</div></button>`;
+      }
       const hint = v.ar.split(' ').map(w => MARK.test(w) ? w : `<span class="fl">${firstLetter(w)}</span>`).join(' ');
-      return `<button class="verse-block hint-verse" data-full="${encodeURIComponent(v.ar)}"><div class="v-ar" lang="ar">${hint} <span class="v-num">${v.k.toLocaleString('ar-EG')}</span></div><div class="v-ref" style="text-align:left">Antippen zum Aufdecken</div></button>`;
+      return `<button class="verse-block hint-verse" data-full="${encodeURIComponent(v.ar)}"><div class="v-ar hv" lang="ar">${hint} <span class="v-num">${v.k.toLocaleString('ar-EG')}</span></div><div class="v-ref" style="text-align:left">Antippen zum Aufdecken</div></button>`;
     }).join('');
     box.querySelectorAll('.hint-verse').forEach(b => b.onclick = () => {
-      const ar = b.querySelector('.v-ar'); const full = decodeURIComponent(b.dataset.full);
+      const ar = b.querySelector('.hv'); const full = decodeURIComponent(b.dataset.full);
       if (!b.dataset.open) { b.dataset.html = ar.innerHTML; ar.textContent = full; b.dataset.open = '1'; }
       else { ar.innerHTML = b.dataset.html; delete b.dataset.open; }
     });
@@ -262,9 +276,10 @@
     return (m && m[0]) || w[0];
   }
 
-  function luecke(ctx, box, s, list, level, all) {
+  function luecke(ctx, box, s, list, level, all, lat) {
+    const esc = ctx.esc;
     const tokens = []; /* {k, w, blank} */
-    list.forEach(v => v.ar.split(' ').forEach(w => tokens.push({ k: v.k, w, mark: MARK.test(w) })));
+    list.forEach(v => (lat ? v.tr : v.ar).split(' ').filter(Boolean).forEach(w => tokens.push({ k: v.k, w, mark: !lat && MARK.test(w) })));
     const words = tokens.filter(t => !t.mark);
     const nBlank = Math.max(1, Math.round(words.length * level));
     const chosen = new Set();
@@ -272,7 +287,7 @@
     else { const pool = words.slice(); while (chosen.size < nBlank && pool.length) chosen.add(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]); }
     tokens.forEach(t => { t.blank = chosen.has(t); });
     const blanks = tokens.filter(t => t.blank);
-    const vocab = Array.from(new Set(all.flatMap(v => v[0].split(' ')).filter(w => !MARK.test(w))));
+    const vocab = Array.from(new Set(all.flatMap(v => (lat ? v[1] : v[0]).split(' ')).filter(w => w && (lat || !MARK.test(w)))));
     const errs = {}; list.forEach(v => { errs[v.k] = 0; });
     hz = { i: 0 };
 
@@ -281,11 +296,12 @@
       let byVerse = '';
       list.forEach(v => {
         const parts = tokens.filter(t => t.k === v.k).map(t => {
-          if (!t.blank) return t.w;
-          if (t.filled) return `<span class="gap filled">${t.w}</span>`;
+          if (!t.blank) return lat ? esc(t.w) : t.w;
+          if (t.filled) return `<span class="gap filled">${lat ? esc(t.w) : t.w}</span>`;
           return `<span class="gap ${t === cur ? 'cur' : ''}">&nbsp;</span>`;
         }).join(' ');
-        byVerse += `<div class="verse-block"><div class="v-ar" lang="ar">${parts} <span class="v-num">${v.k.toLocaleString('ar-EG')}</span></div></div>`;
+        byVerse += lat ? `<div class="verse-block"><div class="v-lat"><span class="lat-num">${v.k}</span> ${parts}</div></div>`
+          : `<div class="verse-block"><div class="v-ar" lang="ar">${parts} <span class="v-num">${v.k.toLocaleString('ar-EG')}</span></div></div>`;
       });
       let opts = '';
       if (cur) {
@@ -293,7 +309,7 @@
         const pool = vocab.filter(w => w !== cur.w);
         while (wrong.length < 2 && pool.length) wrong.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
         const choice = [cur.w].concat(wrong).sort(() => Math.random() - 0.5);
-        opts = `<div class="opt-row">${choice.map(w => `<button class="opt" lang="ar" data-w="${encodeURIComponent(w)}">${w}</button>`).join('')}</div>
+        opts = `<div class="opt-row">${choice.map(w => lat ? `<button class="opt opt-lat" data-w="${encodeURIComponent(w)}">${esc(w)}</button>` : `<button class="opt" lang="ar" data-w="${encodeURIComponent(w)}">${w}</button>`).join('')}</div>
           <div class="sub" style="text-align:center;margin-top:8px">Lücke ${hz.i + 1} von ${blanks.length}</div>`;
       } else {
         const total = Object.values(errs).reduce((a, b) => a + b, 0);
@@ -310,7 +326,7 @@
         else { errs[cur.k]++; b.classList.add('no'); b.disabled = true; ctx.vibrate([30, 30, 30]); }
       });
       const again = document.getElementById('again');
-      if (again) again.onclick = () => luecke(ctx, box, s, list, level, all);
+      if (again) again.onclick = () => luecke(ctx, box, s, list, level, all, lat);
       const c = box.querySelector('.gap.cur'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
     draw();
