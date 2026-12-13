@@ -272,3 +272,9 @@ button{font-family:inherit}
 .toggle{display:flex;gap:12px;align-items:flex-start;font-size:15px;line-height:1.45;cursor:pointer;min-height:44px}
 .toggle input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--ink)}
 .tabbar a{font-size:10.5px}
+.v-lat{font-family:var(--serif);font-size:23px;line-height:1.7;color:var(--ink)}
+.lat-num{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;border:1px solid var(--gold);border-radius:50%;font-family:var(--sans);font-size:12px;vertical-align:middle;margin-right:4px}
+.v-ar-small{font-size:20px;line-height:2;color:var(--muted)}
+.opt-lat{font-family:var(--serif);font-size:19px;padding:0 6px;word-break:break-word}
+.fl-lat{min-width:14px}
+.v-lat .gap{min-width:60px}
