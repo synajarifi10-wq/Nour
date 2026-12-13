@@ -176,8 +176,20 @@
       <div class="sura-list">
         ${suggested.map(n => { const s = info(n), p = prog(n); return `<a href="#hifz-${n}" class="sura-row"><span class="num">${n}</span><span class="names"><span class="lat">${esc(s.latin)}</span><span class="de">${p} von ${s.count} Versen gelernt</span></span><span class="ar" lang="ar">${s.ar}</span></a>`; }).join('')}
       </div>
-      <p class="source" style="margin-top:14px">Jede andere Sure erreichst du über den Quran-Leser → „Auswendig lernen“.</p>
+      <div class="h2">Alle Suren</div>
+      <div class="field" style="margin-top:0"><label for="hfind">Sure suchen</label><input id="hfind" placeholder="Name oder Nummer, z. B. Mulk oder 67" autocomplete="off"></div>
+      <div class="sura-list" id="hall"></div>
     </div>`;
+    const box = document.getElementById('hall');
+    const render = f => {
+      const term = (f || '').toLowerCase().replace(/[-’']/g, '');
+      box.innerHTML = IDX.filter(x => !term || String(x[0]) === term || (x[2] + ' ' + x[3]).toLowerCase().replace(/[-’']/g, '').includes(term)).map(x => {
+        const p = prog(x[0]);
+        return `<a href="#hifz-${x[0]}" class="sura-row"><span class="num">${x[0]}</span><span class="names"><span class="lat">${esc(x[2])}</span><span class="de">${esc(x[3])} · ${p ? p + ' von ' : ''}${x[5]} Verse${p ? ' gelernt' : ''}</span></span><span class="ar" lang="ar">${x[1]}</span></a>`;
+      }).join('') || '<p class="sub">Keine Sure gefunden.</p>';
+    };
+    render('');
+    document.getElementById('hfind').addEventListener('input', e => render(e.target.value.trim()));
   };
 
   function hifzSura(ctx, n) {
