@@ -278,3 +278,60 @@ button{font-family:inherit}
 .opt-lat{font-family:var(--serif);font-size:19px;padding:0 6px;word-break:break-word}
 .fl-lat{min-width:14px}
 .v-lat .gap{min-width:60px}
+
+/* Geschichten */
+.story-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.story-card{text-decoration:none;color:var(--ink);display:block}
+.story-thumb{position:relative;aspect-ratio:4/3;border-radius:4px;overflow:hidden;border:1px solid var(--line)}
+.story-thumb svg{width:100%;height:100%;display:block}
+.story-len,.story-seen{position:absolute;bottom:6px;left:6px;font-size:11px;color:var(--cream,#F3ECDF);background:rgba(10,20,60,.65);padding:2px 7px;border-radius:10px}
+.story-seen{left:auto;right:6px;background:var(--gold)!important;color:var(--ink)!important}
+.story-title{font-family:var(--serif);font-weight:600;font-size:18px;line-height:1.2;margin-top:8px}
+.story-player{background:var(--dark,#060C26);background:#0B1640;color:#F3ECDF;min-height:calc(100vh - 64px);padding:12px 0 24px}
+.story-bars{display:flex;gap:4px;padding:0 14px}
+.story-bars span{flex:1;height:3px;background:rgba(243,236,223,.25);border-radius:2px;overflow:hidden}
+.story-bars i{display:block;height:100%;width:0;background:#E2C47F}
+.story-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;font-size:14px}
+.story-top a{color:#F3ECDF;text-decoration:none;font-size:20px;min-width:44px;min-height:44px;display:flex;align-items:center}
+.story-voice{min-height:36px;padding:0 12px;border:1px solid rgba(243,236,223,.4);background:transparent;color:#F3ECDF;border-radius:18px;font-size:13px;cursor:pointer}
+.story-stage{aspect-ratio:4/3;overflow:hidden;cursor:pointer;touch-action:manipulation}
+.story-stage svg{width:100%;height:100%;display:block;animation:kb 16s ease-out forwards;transform-origin:50% 55%}
+.story-cap{padding:16px 20px 4px;min-height:150px}
+.story-cap p{font-family:var(--serif);font-size:21px;line-height:1.4;margin:0}
+.story-cap .source{color:#AEB9DE}
+.story-verse{font-family:'Amiri Quran Local','Amiri Quran',var(--arabic);font-size:28px;line-height:2;text-align:center;direction:rtl;color:#E2C47F;margin-top:12px}
+.story-ctrl{display:grid;grid-template-columns:auto 1fr auto;gap:10px;padding:14px 20px 0}
+.story-ctrl .btn{border-color:rgba(243,236,223,.45);color:#F3ECDF;min-width:56px}
+.story-ctrl .btn.solid{background:#E2C47F;color:#14318A;border-color:#E2C47F}
+.story-ctrl:has(#again){grid-template-columns:1fr 1fr}
+@keyframes kb{from{transform:scale(1)}to{transform:scale(1.09)}}
+@keyframes tw{from{opacity:.2}to{opacity:1}}
+@keyframes wave{from{transform:translateX(0)}to{transform:translateX(80px)}}
+@keyframes sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+@keyframes flick{from{transform:scaleY(.86)}to{transform:scaleY(1.08)}}
+@keyframes floaty{from{transform:translateY(-5px)}to{transform:translateY(6px)}}
+@keyframes fly{from{transform:translateX(-80px)}to{transform:translateX(480px)}}
+@keyframes drop{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(170px);opacity:0}}
+@keyframes glow{from{opacity:.55}to{opacity:1}}
+@keyframes splitL{from{transform:translateX(70px)}to{transform:translateX(0)}}
+@keyframes splitR{from{transform:translateX(-70px)}to{transform:translateX(0)}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes grow{from{transform:scale(0)}to{transform:scale(1)}}
+@keyframes walk{from{transform:translateX(-30px)}to{transform:translateX(30px)}}
+@keyframes arc{from{transform:translate(0,0)}to{transform:translate(270px,0)}}
+.st-tw{animation:tw 2.6s ease-in-out infinite alternate}
+.st-wave{animation:wave 5s linear infinite}.st-wave.slow{animation-duration:8s}
+.st-sway{animation:sway 2.6s ease-in-out infinite alternate;transform-box:view-box}.st-sway.slow{animation-duration:3.8s}
+.st-flick{animation:flick .55s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 100%}
+.st-float{animation:floaty 3.5s ease-in-out infinite alternate}
+.st-fly{animation:fly 8s linear infinite}
+.st-drop{animation:drop 1.7s linear infinite}.st-drop.fast{animation-duration:.8s}
+.st-glow{animation:glow 2.4s ease-in-out infinite alternate}
+.st-split-l{animation:splitL 2.6s ease-out both}.st-split-r{animation:splitR 2.6s ease-out both}
+.st-rise{animation:rise 1s ease-out both}
+.st-spin{animation:spin 60s linear infinite;transform-box:view-box}
+.st-grow{animation:grow 1.2s ease-out both;transform-box:view-box}
+.st-walk{animation:walk 9s ease-in-out infinite alternate}
+.st-arc{animation:arc 14s ease-in-out infinite alternate}
+@media (prefers-reduced-motion:reduce){.story-stage svg,.story-svg *{animation:none!important}}
